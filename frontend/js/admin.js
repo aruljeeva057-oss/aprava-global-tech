@@ -6,7 +6,7 @@ function token() {
   return sessionStorage.getItem("aprava_admin_token");
 }
 
-// Common API request for admin operations
+// Common API request
 async function adminApi(path, options = {}) {
   const res = await fetch(API + path, {
     ...options,
@@ -23,24 +23,18 @@ async function adminApi(path, options = {}) {
 
   if (res.status === 401 || res.status === 403) {
     sessionStorage.removeItem("aprava_admin_token");
-
-    if (!location.pathname.endsWith("/login.html")) {
-      location.href = "login.html";
-    }
-
+    location.href = "login.html";
     throw new Error("Authentication failed. Please log in again.");
   }
 
   if (!res.ok) {
-    throw new Error(
-      data?.error || data?.message || "Request failed."
-    );
+    throw new Error(data?.error || data?.message || "Request failed.");
   }
 
   return data;
 }
 
-// Run after page loads
+// Page initialization
 document.addEventListener("DOMContentLoaded", () => {
 
   // ADMIN LOGIN
@@ -67,7 +61,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         sessionStorage.setItem("aprava_admin_token", d.token);
-
         location.href = "dashboard.html";
 
       } catch (err) {
@@ -97,12 +90,23 @@ document.addEventListener("DOMContentLoaded", () => {
     loadDashboard();
   }
 
-  // ENQUIRIES
+  // ENQUIRIES - FULL CUSTOMER DETAILS
   if (document.body.dataset.adminPage === "enquiries") {
     loadTable(
       "/admin/enquiries",
       "enquiries-table",
-      ["id", "name", "email", "service", "status", "createdAt"]
+      [
+        "id",
+        "name",
+        "email",
+        "phone",
+        "country",
+        "company",
+        "service",
+        "message",
+        "status",
+        "createdAt"
+      ]
     );
   }
 
@@ -126,76 +130,67 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-// LOAD DASHBOARD STATISTICS
+// DASHBOARD STATISTICS
 async function loadDashboard() {
   try {
     const d = await adminApi("/admin/dashboard");
 
     Object.entries(d).forEach(([key, value]) => {
       const el = document.querySelector(`[data-stat="${key}"]`);
-
-      if (el) {
-        el.textContent = value;
-      }
+      if (el) el.textContent = value;
     });
 
   } catch (err) {
     console.error("Dashboard error:", err);
-
-    const main = document.querySelector("main");
-
-    if (main) {
-      const message = document.createElement("p");
-      message.textContent = "Unable to load dashboard: " + err.message;
-      main.appendChild(message);
-    }
   }
 }
 
 // LOAD ENQUIRIES AND QUOTES
 async function loadTable(path, id, cols) {
   const el = document.getElementById(id);
-
   if (!el) return;
 
   try {
     const rows = await adminApi(path);
 
-    if (!rows.length) {
-      el.innerHTML = "<tr><td colspan='10'>No records found.</td></tr>";
+    if (!Array.isArray(rows) || rows.length === 0) {
+      el.innerHTML = "<tr><td colspan='11'>No records found.</td></tr>";
       return;
     }
 
     el.innerHTML = rows.map(r => `
       <tr>
         ${cols.map(c =>
-          `<td>${escapeHtml(r[c] ?? "")}</td>`
+          `<td>${escapeHtml(r[c] ?? "—")}</td>`
         ).join("")}
 
         <td>
           <select data-status="${r.id}">
-            <option value="NEW">NEW</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="CONTACTED">CONTACTED</option>
-            <option value="COMPLETED">COMPLETED</option>
-            <option value="CLOSED">CLOSED</option>
+            ${["NEW", "IN_PROGRESS", "CONTACTED", "COMPLETED", "CLOSED"]
+              .map(status => `
+                <option value="${status}"
+                  ${r.status === status ? "selected" : ""}>
+                  ${status}
+                </option>
+              `).join("")}
           </select>
 
-          <button data-update="${r.id}">Update</button>
+          <button type="button" data-update="${r.id}">
+            Update
+          </button>
         </td>
       </tr>
     `).join("");
 
     el.querySelectorAll("[data-update]").forEach(button => {
       button.onclick = async () => {
-        const id = button.dataset.update;
-
+        const recordId = button.dataset.update;
         const status = el.querySelector(
-          `[data-status="${id}"]`
+          `[data-status="${recordId}"]`
         ).value;
 
         try {
-          await adminApi(`${path}/${id}`, {
+          await adminApi(`${path}/${recordId}`, {
             method: "PATCH",
             body: JSON.stringify({ status })
           });
@@ -209,9 +204,11 @@ async function loadTable(path, id, cols) {
     });
 
   } catch (err) {
+    console.error("Table loading error:", err);
+
     el.innerHTML = `
       <tr>
-        <td>${escapeHtml(err.message)}</td>
+        <td colspan="11">${escapeHtml(err.message)}</td>
       </tr>
     `;
   }
@@ -220,7 +217,6 @@ async function loadTable(path, id, cols) {
 // LOAD PRODUCTS
 async function loadProductsAdmin() {
   const el = document.getElementById("products-table");
-
   if (!el) return;
 
   try {
@@ -228,12 +224,12 @@ async function loadProductsAdmin() {
 
     el.innerHTML = rows.map(p => `
       <tr>
-        <td>${p.id}</td>
+        <td>${escapeHtml(p.id)}</td>
         <td>${escapeHtml(p.name)}</td>
         <td>${escapeHtml(p.category)}</td>
-        <td>${p.active}</td>
+        <td>${escapeHtml(p.active)}</td>
         <td>
-          <button data-delete="${p.id}">Delete</button>
+          <button type="button" data-delete="${p.id}">Delete</button>
         </td>
       </tr>
     `).join("");
@@ -264,7 +260,6 @@ async function loadProductsAdmin() {
 // LOAD SERVICES
 async function loadServicesAdmin() {
   const el = document.getElementById("services-table");
-
   if (!el) return;
 
   try {
@@ -272,10 +267,10 @@ async function loadServicesAdmin() {
 
     el.innerHTML = rows.map(s => `
       <tr>
-        <td>${s.id}</td>
+        <td>${escapeHtml(s.id)}</td>
         <td>${escapeHtml(s.name)}</td>
         <td>${escapeHtml(s.category)}</td>
-        <td>${s.active}</td>
+        <td>${escapeHtml(s.active)}</td>
       </tr>
     `).join("");
 
