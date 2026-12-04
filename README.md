@@ -121,6 +121,9 @@ This starter requires production hardening before accepting sensitive or high-vo
 
 ## Known scope
 The website pages, public contact/quote submissions, MySQL persistence, JWT login, protected admin enquiry/quote APIs, product/service APIs and admin dashboard summaries are implemented. Admin UI currently provides enquiry/quote status management and product deletion; full product/service create/edit UI is a follow-up enhancement. Do not describe this starter as fully security-audited or production-certified.
+
+web link:
+  https://aprava-global-tech.pages.dev/index.html
 =======
 # aprava-global-tech
 >>>>>>> a8564b1e8125afc29ecf9878aab224b42690edc8
